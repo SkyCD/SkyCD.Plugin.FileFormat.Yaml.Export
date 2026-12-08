@@ -80,6 +80,35 @@ public class YamlCatalogPluginTests
         Assert.Equal(new[] { firstNodeId, secondNodeId }, ParseRows(target).Select(row => row["nodeId"]));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WriteAsync_PreservesDocumentSchemaAndOptionalFields(bool includeRow)
+    {
+        var rows = new List<Dictionary<string, object?>>();
+        if (includeRow)
+        {
+            rows.Add(new() { ["nodeId"] = "file", ["sizeBytes"] = 42, ["parentId"] = null });
+        }
+
+        await using var target = new MemoryStream();
+        var result = await new YamlCatalogPlugin().WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-yaml",
+            Target = target,
+            Payload = rows
+        });
+
+        Assert.True(result.Success, result.Error);
+        string[] expected = includeRow
+            ? ["schemaVersion: skycd.catalog.v1", "payload:", "- contentsState: ", "  kind: ", "  name: ",
+                "  nodeId: file", "  parentId: ", "  sizeBytes: \"42\""]
+            : ["schemaVersion: skycd.catalog.v1", "payload: []"];
+
+        var content = System.Text.Encoding.UTF8.GetString(target.ToArray()).ReplaceLineEndings("\n");
+        Assert.Equal(string.Join("\n", expected) + "\n", content);
+    }
+
     private static List<Dictionary<string, string?>> ParseRows(Stream output)
     {
         using var reader = new StreamReader(output);
