@@ -1,9 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.Plugin.FileFormat.Yaml.Export;
 using SkyCD.SDK.Capabilities.FileFormats;
+using SkyCD.SDK.Capabilities.Catalog;
 using Xunit;
 using YamlDotNet.RepresentationModel;
 
@@ -39,45 +41,25 @@ public class YamlCatalogPluginTests
     [InlineData("line\u2029line")]
     public async Task WriteAsync_PreservesNamesAsYamlStrings(string name)
     {
-        await using var target = new MemoryStream();
-        var result = await new YamlCatalogPlugin().WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "skycd-yaml",
-            Target = target,
-            Payload = new List<Dictionary<string, object?>>
-            {
-                new() { ["nodeId"] = "file", ["kind"] = "file", ["name"] = name }
-            }
-        });
+        using var output = new TestOutput();
+        await WriteAsync(output.Path, [new("file", name, CatalogRecordKind.File)]);
 
-        Assert.True(result.Success, result.Error);
-        target.Position = 0;
-        var row = Assert.Single(ParseRows(target));
+        var row = Assert.Single(ParseRows(output.Path));
         Assert.Equal(name, row["name"]);
     }
 
-    [Theory]
-    [InlineData(false, "alpha", "beta")]
-    [InlineData(true, "beta", "alpha")]
-    public async Task WriteAsync_OrdersRowsByNodeIdUnlessInputOrderIsPreserved(
-        bool preserveInputOrder, string firstNodeId, string secondNodeId)
+    [Fact]
+    public async Task WriteAsync_OrdersRowsByNodeId()
     {
-        await using var target = new MemoryStream();
-        var result = await new YamlCatalogPlugin().WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "skycd-yaml",
-            Target = target,
-            Payload = new List<Dictionary<string, object?>>
-            {
-                new() { ["nodeId"] = "beta", ["kind"] = "file", ["name"] = "B.txt" },
-                new() { ["nodeId"] = "alpha", ["kind"] = "file", ["name"] = "A.txt" }
-            },
-            PreserveInputOrder = preserveInputOrder
-        });
+        using var output = new TestOutput();
+        CatalogRecord[] records =
+        [
+            new("beta", "B.txt", CatalogRecordKind.File),
+            new("alpha", "A.txt", CatalogRecordKind.File)
+        ];
+        await WriteAsync(output.Path, records);
 
-        Assert.True(result.Success, result.Error);
-        target.Position = 0;
-        Assert.Equal(new[] { firstNodeId, secondNodeId }, ParseRows(target).Select(row => row["nodeId"]));
+        Assert.Equal(new[] { "alpha", "beta" }, ParseRows(output.Path).Select(row => row["nodeId"]));
     }
 
     [Theory]
@@ -85,33 +67,24 @@ public class YamlCatalogPluginTests
     [InlineData(true)]
     public async Task WriteAsync_PreservesDocumentSchemaAndOptionalFields(bool includeRow)
     {
-        var rows = new List<Dictionary<string, object?>>();
-        if (includeRow)
-        {
-            rows.Add(new() { ["nodeId"] = "file", ["sizeBytes"] = 42, ["parentId"] = null });
-        }
-
-        await using var target = new MemoryStream();
-        var result = await new YamlCatalogPlugin().WriteAsync(new FileFormatWriteRequest
-        {
-            FormatId = "skycd-yaml",
-            Target = target,
-            Payload = rows
-        });
-
-        Assert.True(result.Success, result.Error);
+        using var output = new TestOutput();
+        CatalogRecord[] records = includeRow
+            ? [new("file", "Test.txt", CatalogRecordKind.File) { Size = 42 }]
+            : [];
+        var length = await WriteAsync(output.Path, records);
+        Assert.Equal(new FileInfo(output.Path).Length, length);
         string[] expected = includeRow
-            ? ["schemaVersion: skycd.catalog.v1", "payload:", "- contentsState: ", "  kind: ", "  name: ",
+            ? ["schemaVersion: skycd.catalog.v1", "payload:", "- contentsState: Known", "  kind: file", "  name: Test.txt",
                 "  nodeId: file", "  parentId: ", "  sizeBytes: \"42\""]
             : ["schemaVersion: skycd.catalog.v1", "payload: []"];
 
-        var content = System.Text.Encoding.UTF8.GetString(target.ToArray()).ReplaceLineEndings("\n");
+        var content = (await File.ReadAllTextAsync(output.Path)).ReplaceLineEndings("\n");
         Assert.Equal(string.Join("\n", expected) + "\n", content);
     }
 
-    private static List<Dictionary<string, string?>> ParseRows(Stream output)
+    private static List<Dictionary<string, string?>> ParseRows(string path)
     {
-        using var reader = new StreamReader(output);
+        using var reader = File.OpenText(path);
         var yaml = new YamlStream();
         yaml.Load(reader);
         var root = Assert.IsType<YamlMappingNode>(Assert.Single(yaml.Documents).RootNode);
@@ -120,4 +93,16 @@ public class YamlCatalogPluginTests
             .ToDictionary(field => Assert.IsType<YamlScalarNode>(field.Key).Value!,
                 field => Assert.IsType<YamlScalarNode>(field.Value).Value)).ToList();
     }
+    private static Task<long> WriteAsync(string path, CatalogRecord[] records) =>
+        new YamlCatalogPlugin().WriteAsync(path, records.ToAsyncEnumerable());
+
+    private sealed class TestOutput : IDisposable
+    {
+        private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("skycd-yaml-tests-");
+
+        public string Path => System.IO.Path.Combine(directory.FullName, "output.yaml");
+
+        public void Dispose() => directory.Delete(recursive: true);
+    }
+
 }

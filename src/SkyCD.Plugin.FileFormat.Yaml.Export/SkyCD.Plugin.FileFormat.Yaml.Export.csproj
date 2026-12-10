@@ -13,7 +13,7 @@
         <Authors>SkyCD</Authors>
         <AssemblyTitle>SkyCD YAML Export</AssemblyTitle>
         <Description>Exports catalogs in the SkyCD YAML format.</Description>
-        <Version>0.1.0</Version>
+        <Version>0.1.1</Version>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <PackageProjectUrl>https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Yaml.Export</PackageProjectUrl>
