@@ -63,5 +63,3 @@ Not supported:
   dotnet test tests/SkyCD.Plugin.FileFormat.Yaml.Export.Tests/SkyCD.Plugin.FileFormat.Yaml.Export.Tests.csproj -c Release
   ```
 - For host integration tests, check out [SkyCD](https://github.com/SkyCD/SkyCD) beside this repository and run `tools/scripts/ci/test-standalone-plugin.ps1` from that checkout.
-
-The plugin is licensed under the MIT license; see [LICENSE](LICENSE).
