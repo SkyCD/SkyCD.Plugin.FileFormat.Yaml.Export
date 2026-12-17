@@ -1,3 +1,4 @@
+using SkyCD.Testing;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -94,7 +95,7 @@ public class YamlCatalogPluginTests
                 field => Assert.IsType<YamlScalarNode>(field.Value).Value)).ToList();
     }
     private static Task<long> WriteAsync(string path, CatalogRecord[] records) =>
-        new YamlCatalogPlugin().WriteAsync(path, records.ToAsyncEnumerable());
+        new YamlCatalogPlugin().WriteAsync(path, new InMemoryCatalogRepository(records));
 
     private sealed class TestOutput : IDisposable
     {
