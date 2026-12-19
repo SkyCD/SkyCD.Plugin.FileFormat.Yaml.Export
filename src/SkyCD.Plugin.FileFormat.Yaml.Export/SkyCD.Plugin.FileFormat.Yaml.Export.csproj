@@ -11,7 +11,7 @@
         <Nullable>enable</Nullable>
         <Company>SkyCD</Company>
         <Authors>SkyCD</Authors>
-        <AssemblyTitle>SkyCD YAML Export</AssemblyTitle>
+        <AssemblyTitle>YAML Catalog Export</AssemblyTitle>
         <Description>Exports catalogs in the SkyCD YAML format.</Description>
         <Version>0.1.3</Version>
         <PackageReadmeFile>README.md</PackageReadmeFile>
