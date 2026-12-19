@@ -1,4 +1,5 @@
 using SkyCD.Testing;
+using SkyCD.SDK.Models;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -43,7 +44,7 @@ public class YamlCatalogPluginTests
     public async Task WriteAsync_PreservesNamesAsYamlStrings(string name)
     {
         using var output = new TestOutput();
-        await WriteAsync(output.Path, [new("file", name, CatalogRecordKind.File)]);
+        await WriteAsync(output.Path, [new("file", name, CatalogItemKind.File)]);
 
         var row = Assert.Single(ParseRows(output.Path));
         Assert.Equal(name, row["name"]);
@@ -53,10 +54,10 @@ public class YamlCatalogPluginTests
     public async Task WriteAsync_OrdersRowsByNodeId()
     {
         using var output = new TestOutput();
-        CatalogRecord[] records =
+        CatalogItem[] records =
         [
-            new("beta", "B.txt", CatalogRecordKind.File),
-            new("alpha", "A.txt", CatalogRecordKind.File)
+            new("beta", "B.txt", CatalogItemKind.File),
+            new("alpha", "A.txt", CatalogItemKind.File)
         ];
         await WriteAsync(output.Path, records);
 
@@ -69,8 +70,8 @@ public class YamlCatalogPluginTests
     public async Task WriteAsync_PreservesDocumentSchemaAndOptionalFields(bool includeRow)
     {
         using var output = new TestOutput();
-        CatalogRecord[] records = includeRow
-            ? [new("file", "Test.txt", CatalogRecordKind.File) { Size = 42 }]
+        CatalogItem[] records = includeRow
+            ? [new("file", "Test.txt", CatalogItemKind.File) { Size = 42 }]
             : [];
         var length = await WriteAsync(output.Path, records);
         Assert.Equal(new FileInfo(output.Path).Length, length);
@@ -94,7 +95,7 @@ public class YamlCatalogPluginTests
             .ToDictionary(field => Assert.IsType<YamlScalarNode>(field.Key).Value!,
                 field => Assert.IsType<YamlScalarNode>(field.Value).Value)).ToList();
     }
-    private static Task<long> WriteAsync(string path, CatalogRecord[] records) =>
+    private static Task<long> WriteAsync(string path, CatalogItem[] records) =>
         new YamlCatalogPlugin().WriteAsync(path, new InMemoryCatalogRepository(records));
 
     private sealed class TestOutput : IDisposable

@@ -1,4 +1,5 @@
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Models;
 using SkyCD.Plugin.FileFormat.Yaml.Export.Export;
 using SkyCD.Plugin.FileFormat.Yaml.Export.Models;
 using SkyCD.SDK.Capabilities.Catalog;
@@ -27,10 +28,10 @@ public sealed class YamlCatalogPlugin : IFileExporter
             CanWrite: true);
 
     public async Task<IReadOnlyList<FileFormatDataLossItem>> AssessDataLossAsync(string fileName,
-        ICatalogReadRepository catalog,
+        ICatalog catalog,
         CancellationToken cancellationToken = default)
     {
-        var records = catalog.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.GetAll(cancellationToken);
         var entries = await records.Select(static record => new FileFormatDataLossEntry(record.Id, record.ParentId,
                 record.Name, record.Kind.ToString(), record.Size, record.Status,
                 record.Properties.ToDictionary(static pair => pair.Key, static _ => (string?)null)))
@@ -42,10 +43,10 @@ public sealed class YamlCatalogPlugin : IFileExporter
         return items;
     }
 
-    public async Task<long> WriteAsync(string destinationPath, ICatalogReadRepository catalog,
-        IReadOnlyDictionary<string, object?>? metadata = null, CancellationToken cancellationToken = default)
+    public async Task<long> WriteAsync(string destinationPath, ICatalog catalog,
+        CancellationToken cancellationToken = default)
     {
-        var records = catalog.ReadDocumentsAsync(cancellationToken);
+        var records = catalog.Items.GetAll(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var rows = await CatalogExportRows.PrepareAsync(records, cancellationToken);
         var document = new CatalogExportDocument("skycd.catalog.v1", rows);
